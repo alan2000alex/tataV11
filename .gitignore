@@ -13,3 +13,6 @@ letsencrypt/
 
 # Logs
 *.log
+
+# Claude skills
+.claude/
