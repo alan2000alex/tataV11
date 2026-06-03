@@ -1,0 +1,6 @@
+[submodule "tataV11-frontend"]
+	path = tataV11-frontend
+	url = git@github.com:alan2000alex/tataV11-frontend.git
+[submodule "tataV11-backend"]
+	path = tataV11-backend
+	url = git@github.com:alan2000alex/tataV11-backend.git

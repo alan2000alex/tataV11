@@ -1,0 +1,15 @@
+# Secrets and runtime config (never commit)
+.env
+mosquitto/passwd
+config/emailConfig.json
+
+# Dependencies / build output
+node_modules
+tataV11-frontend/build
+
+# Traefik ACME store
+traefik/acme.json
+letsencrypt/
+
+# Logs
+*.log
