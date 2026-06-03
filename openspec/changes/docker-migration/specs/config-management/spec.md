@@ -14,13 +14,17 @@ The backend SHALL read PostgreSQL connection details from environment variables 
 
 ---
 
-### Requirement: MQTT connection config is supplied via environment variables
-The `mqtt-handler` container SHALL read MQTT broker connection details from environment variables instead of `mqttConfig.json`. The required variables are: `MQTT_HOST`, `MQTT_PORT`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_PROTOCOL`.
+### Requirement: MQTT connection config persists via bind-mounted file
+MQTT connection settings (HOST, PORT, USERNAME, PASSWORD, PROTOCOL) SHALL be stored in `./config/mqttConfig.json` on the host and bind-mounted into the `mqtt-handler` container at the path specified by `MQTT_CONFIG_PATH` (defaulting to `/app/config/mqttConfig.json`). The file SHALL persist across container restarts and image rebuilds. After the UI saves new MQTT settings, a `docker compose restart mqtt-handler` is required to apply them.
 
 #### Scenario: MQTT handler connects to broker
-- **WHEN** the `mqtt-handler` container starts with `MQTT_HOST=mosquitto`
-- **THEN** `handlers/mqttHandler.js` connects to the `mosquitto` service
-- **THEN** the handler successfully subscribes to `TP/TMS/CBE`
+- **WHEN** the `mqtt-handler` container starts with a valid `mqttConfig.json` at `MQTT_CONFIG_PATH`
+- **THEN** `handlers/mqttHandler.js` reads HOST, PORT, USERNAME, PASSWORD, PROTOCOL from the file
+- **THEN** the handler connects to the broker and subscribes to `TP/TMS/CBE`
+
+#### Scenario: Missing config file causes clear error
+- **WHEN** the `mqtt-handler` starts and `./config/mqttConfig.json` does not exist on the host
+- **THEN** the handler logs a clear error referencing the missing file path
 
 ---
 
@@ -38,18 +42,29 @@ Email configuration (SMTP host, port, address, password) SHALL be stored in `./c
 
 ---
 
-### Requirement: DB and MQTT settings pages are display-only
-The Settings UI pages for DB config and MQTT config SHALL display the current values (read from their respective API endpoints) but SHALL NOT allow saving changes. The save/submit action is removed.
+### Requirement: DB settings page is display-only
+The Settings UI page for DB config SHALL display the current values (read from the API endpoint) but SHALL NOT allow saving changes. The save/submit action is removed.
 
 #### Scenario: Admin views DB settings
 - **WHEN** an admin navigates to the DB Settings page
 - **THEN** the page displays the current `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME` values
 - **THEN** no input fields or save button are rendered
 
-#### Scenario: Admin views MQTT settings
-- **WHEN** an admin navigates to the MQTT Settings page
-- **THEN** the page displays the current `MQTT_HOST`, `MQTT_PORT`, `MQTT_USERNAME` values
-- **THEN** no input fields or save button are rendered
+---
+
+### Requirement: MQTT settings page is editable
+The Settings UI page for MQTT config SHALL allow an admin to update connection settings (HOST, PORT, USERNAME, PASSWORD, PROTOCOL) via an editable form. On save, the UI SHALL PATCH the new values to the backend, which writes them to the bind-mount config file. The page SHALL display a notice that `docker compose restart mqtt-handler` is required to apply the changes.
+
+#### Scenario: Admin updates MQTT settings
+- **WHEN** an admin submits new MQTT settings via the Settings UI
+- **THEN** the frontend sends a PATCH request to `/mqttConfig`
+- **THEN** the backend writes the new values to `mqttConfig.json`
+- **THEN** the UI confirms success and shows the restart notice
+
+#### Scenario: Updated MQTT settings take effect after restart
+- **WHEN** an admin has saved new MQTT settings and runs `docker compose restart mqtt-handler`
+- **THEN** the `mqtt-handler` reads the new connection details from the file
+- **THEN** it connects to the broker with the updated credentials
 
 ---
 

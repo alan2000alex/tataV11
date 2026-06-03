@@ -16,8 +16,8 @@ All SSL is handled at the app layer via hardcoded paths to `/etc/letsencrypt/liv
 **Goals:**
 - All 6 services run as Docker containers orchestrated by a single `docker-compose.yml`
 - Traefik handles TLS termination and auto-renews Let's Encrypt certs via ACME
-- Application config is supplied via environment variables (`.env` file)
-- Email config persists across container restarts via bind-mount
+- Infrastructure config (DB) is supplied via environment variables (`.env` file)
+- Email and MQTT config persist across container restarts via bind-mounted JSON files
 - Existing Mosquitto credentials (user `esys`) are preserved without a password reset
 - Field IoT devices continue publishing MQTT on port 1883 without reconfiguration
 - Socket.IO live data stream continues working, routed through Traefik on `/socket.io`
@@ -66,29 +66,37 @@ Field IoT devices (transformers in the field) publish raw MQTT TCP to port 1883.
 
 Traefik TCP EntryPoint routing was considered but adds complexity for no benefit — the MQTT connection needs no TLS and no path routing.
 
-### 6. DB and MQTT config: env vars only, display-only UI
+### 6. DB config: env vars only, display-only UI
 
-`dbConfig.json` and `mqttConfig.json` are eliminated. Their values move to `.env` and are read via `process.env.*` at container startup. The Settings UI pages for DB and MQTT become read-only (display current values from env, no save button).
+`dbConfig.json` is eliminated. Its values move to `.env` and are read via `process.env.*` at container startup. The Settings UI page for DB config becomes read-only (display current values from env, no save button).
 
-**Rationale:** These are infrastructure-level settings (DB hostname, MQTT broker address) that almost never change. Changing them requires a container restart regardless of approach. Env vars in `compose.yml` is the Docker-native pattern.
+**Rationale:** DB connection details (hostname, port, user, database name) are infrastructure-level settings that almost never change. Changing them requires a container restart and typically a redeployment. Env vars in `.env` is the Docker-native pattern for infrastructure config.
 
-### 7. Email config: bind-mount volume
+### 7. MQTT config: bind-mount file, editable UI
+
+MQTT connection settings (HOST, PORT, USERNAME, PASSWORD, PROTOCOL) are stored in `./config/mqttConfig.json` on the host and bind-mounted into the `mqtt-handler` container at the path given by `MQTT_CONFIG_PATH` (defaulting to `/app/config/mqttConfig.json`). The Settings UI page for MQTT config is an editable form. After saving via the UI, the admin runs `docker compose restart mqtt-handler` to apply the new connection settings. `MQTT_*` env vars are removed from `.env` and `.env.example`.
+
+**Rationale:** MQTT credentials (broker host, port, username, password) are operational settings an admin may need to update — for example, when rotating the `esys` broker password. Unlike DB settings (which change only with infrastructure moves), MQTT credentials are closer to email credentials in nature. The bind-mount pattern is already established by the email config; MQTT follows the same model.
+
+**Alternative considered:** Keeping MQTT in env vars (display-only UI) — this was the initial approach but requires editing `.env` and redeploying to change MQTT credentials, which is more disruptive than a `docker compose restart`.
+
+### 8. Email config: bind-mount volume
 
 `emailConfig.json` moves to `./config/emailConfig.json` on the host, mounted into the backend container. The write logic in `emailConfigHandler.js` is preserved (minus the dead `runBackend()` call). After saving new email settings via the UI, the admin runs `docker compose restart backend` for them to take effect.
 
 **Rationale:** Email credentials (SMTP host, address, app password) are genuinely user-facing settings that admins update. A bind-mount preserves the current write-to-file pattern with minimal code change. This is better than the current state where `runBackend()` never fires anyway.
 
-### 8. Mosquitto credentials preserved via copied passwd file
+### 9. Mosquitto credentials preserved via copied passwd file
 
 The existing `/etc/mosquitto/passwd` file (containing the `esys` user with its PBKDF2-SHA512 hash) is copied to `mosquitto/passwd` in the repo. The Mosquitto container mounts this file. No password reset needed.
 
 **Security note:** The `mosquitto/passwd` file contains a hashed (not plaintext) password. It should not be committed to a public repository.
 
-### 9. PostgreSQL: named volume for data persistence
+### 10. PostgreSQL: named volume for data persistence
 
 `postgres` container uses a named Docker volume (`postgres_data`) for `/var/lib/postgresql/data`. Existing data migration (pg_dump → pg_restore) is an operational step outside this change's scope.
 
-### 10. Startup ordering via depends_on + healthcheck
+### 11. Startup ordering via depends_on + healthcheck
 
 ```
 postgres (healthcheck: pg_isready) ──▶ backend
@@ -110,13 +118,13 @@ mosquitto ───────────────────────�
 
 **`.env` file contains production secrets** → Must be `.gitignore`d. Mitigation: add `.env` to `.gitignore` and document that it must be created manually on the server.
 
-**Settings UI DB/MQTT save button removed** → Breaking change for any admin who uses it. Mitigation: make the UI clearly display the current values and explain that config changes require a deploy.
+**Settings UI DB save button removed** → The DB Settings page is now read-only; any admin who previously used it to change DB config will need to edit `.env` and redeploy instead. Mitigation: the page clearly displays current values.
 
 ## Migration Plan
 
 1. Run `pg_dump` on the existing database and save the dump file
 2. Copy `/etc/mosquitto/passwd` to `mosquitto/passwd` in the repo
-3. Create `.env` with all required values (see `config-management` spec)
+3. Create `.env` with all required values (see `config-management` spec); create `./config/mqttConfig.json` with MQTT connection settings (HOST, PORT, USERNAME, PASSWORD, PROTOCOL)
 4. Build and start the Docker stack: `docker compose up -d`
 5. Verify all containers are healthy: `docker compose ps`
 6. Restore the database dump: `pg_restore` into the postgres container

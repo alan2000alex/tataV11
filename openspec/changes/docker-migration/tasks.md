@@ -5,14 +5,16 @@
 - [x] 1.3 Create `config/` directory at repo root and copy current `tataV11-backend/configHandlers/emailConfig.json` into `config/emailConfig.json`
 - [x] 1.4 Add `.env`, `mosquitto/passwd`, and `config/emailConfig.json` to `.gitignore`
 - [x] 1.5 Create `.env.example` at repo root with all required variable names and placeholder values (no real secrets)
+- [x] 1.6 Update `.env.example` to remove `MQTT_HOST`, `MQTT_PORT`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_PROTOCOL` variables; add a comment noting that MQTT connection settings are stored in `config/mqttConfig.json`
+- [ ] 1.7 Create `config/mqttConfig.json` on the server (not committed) with real values: `HOST`, `PORT`, `USERNAME`, `PASSWORD`, `PROTOCOL`; add `config/mqttConfig.json` to `.gitignore`
 
 ## 2. Backend — Config Migration
 
 - [x] 2.1 Update `tataV11-backend/Database/db.js` to build the pg-promise connection string from `process.env.DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` instead of reading `dbConfig.json`
-- [x] 2.2 Update `tataV11-backend/handlers/mqttHandler.js` to read MQTT connection options from `process.env.MQTT_HOST/MQTT_PORT/MQTT_USERNAME/MQTT_PASSWORD/MQTT_PROTOCOL` instead of reading `mqttConfig.json`
+- [x] 2.2 Update `tataV11-backend/handlers/mqttHandler.js` to read MQTT connection options from the bind-mount config file (`process.env.MQTT_CONFIG_PATH` defaulting to `/app/config/mqttConfig.json`) instead of `process.env.MQTT_*` env vars
 - [x] 2.3 Update `tataV11-backend/handlers/mqttHandler.js` to remove the `https.createServer` + cert file reads; replace with a plain `require('http').createServer()` for the Socket.IO server
 - [x] 2.4 Update `tataV11-backend/configHandlers/dbHandler.js` to return env var values in `getPrevDbSetting`; remove `runBackend()` call and import from `dbConfigMiddleware`
-- [x] 2.5 Update `tataV11-backend/configHandlers/mqttConfigHandler.js` to return env var values in `getPrevMqttSetting`; remove `runBackend()` call and import from `mqttConfigMiddleware`
+- [x] 2.5 Update `tataV11-backend/configHandlers/mqttConfigHandler.js` to read/write from the bind-mount path (`process.env.MQTT_CONFIG_PATH` defaulting to `/app/config/mqttConfig.json`); `getPrevMqttSetting` reads all five fields (HOST, PORT, USERNAME, PASSWORD, PROTOCOL) from the file; `mqttConfigMiddleware` writes all five fields and responds with a restart notice (matching `emailConfigHandler.js` pattern)
 - [x] 2.6 Update `tataV11-backend/configHandlers/emailConfigHandler.js` to read/write from the bind-mount path (`process.env.EMAIL_CONFIG_PATH` defaulting to `/app/config/emailConfig.json`); remove the dead `runBackend()` call after `return`
 
 ## 3. Frontend — Code Changes
@@ -23,7 +25,7 @@
 ## 4. Settings UI — Display-Only for DB and MQTT
 
 - [x] 4.1 Update `tataV11-frontend/src/components/ui/settingsPage/DbSettings.jsx`: replace form inputs with read-only display of current values; remove the save/submit button and its submit handler
-- [x] 4.2 Update `tataV11-frontend/src/components/ui/settingsPage/MqttSettings.jsx`: same treatment — display current values read-only, remove save/submit
+- [x] 4.2 Update `tataV11-frontend/src/components/ui/settingsPage/MqttSettings.jsx`: restore editable form with inputs for HOST, PORT, USERNAME (text) and PASSWORD (password type) and PROTOCOL; add `handleChange` and `clickSubmit` (PATCH to `/mqttConfig`); add save button; show restart notice for `mqtt-handler` (matching `EmailSettings.jsx` pattern)
 
 ## 5. Infrastructure Files
 
@@ -38,7 +40,7 @@
   - `mqtt-handler`: same image as `backend`, `CMD ["node", "handlers/mqttHandler.js"]`; env vars from `.env`; Traefik labels for `/socket.io` prefix with WebSocket passthrough; `depends_on: postgres: condition: service_healthy` and `mosquitto: condition: service_started`; bind-mount `./config:/app/config`
   - `postgres`: image `postgres:15-alpine`; env vars `POSTGRES_USER/PASSWORD/DB` from `.env`; named volume `postgres_data`; healthcheck `pg_isready -U $POSTGRES_USER`
   - `mosquitto`: image `eclipse-mosquitto:2`; mounts `./mosquitto/mosquitto.conf` and `./mosquitto/passwd` read-only; named volume `mosquitto_data`; port `1883:1883`
-- [ ] 5.6 Create `.env` on the server (not committed) with all real values: `DB_HOST=postgres`, `DB_PORT=5432`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `MQTT_HOST=mosquitto`, `MQTT_PORT=1883`, `MQTT_USERNAME=esys`, `MQTT_PASSWORD`, `MQTT_PROTOCOL=mqtt`, `REACT_APP_API_URL=https://tatapower.esys.co.in`, `REACT_APP_SOCKET_URL=https://tatapower.esys.co.in`, `JWT_SECRET`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `ACME_EMAIL`
+- [ ] 5.6 Create `.env` on the server (not committed) with all real values: `DB_HOST=postgres`, `DB_PORT=5432`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `REACT_APP_API_URL=https://tatapower.esys.co.in`, `REACT_APP_SOCKET_URL=https://tatapower.esys.co.in`, `JWT_SECRET`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `ACME_EMAIL` (MQTT connection settings are in `config/mqttConfig.json` — see task 1.7)
 
 ## 6. Verification
 

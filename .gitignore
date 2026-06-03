@@ -2,6 +2,7 @@
 .env
 mosquitto/passwd
 config/emailConfig.json
+config/mqttConfig.json
 
 # Dependencies / build output
 node_modules
