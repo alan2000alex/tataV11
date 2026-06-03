@@ -1,0 +1,20 @@
+# Production overlay. Use explicitly (the default override is for local/HTTP):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  frontend:
+    labels:
+      - "traefik.http.routers.frontend.rule=Host(`tatapower.esys.co.in`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls.certresolver=letsencrypt"
+
+  backend:
+    labels:
+      - "traefik.http.routers.backend.rule=Host(`tatapower.esys.co.in`) && (PathPrefix(`/api`) || PathPrefix(`/database`))"
+      - "traefik.http.routers.backend.entrypoints=websecure"
+      - "traefik.http.routers.backend.tls.certresolver=letsencrypt"
+
+  mqtt-handler:
+    labels:
+      - "traefik.http.routers.socketio.rule=Host(`tatapower.esys.co.in`) && PathPrefix(`/socket.io`)"
+      - "traefik.http.routers.socketio.entrypoints=websecure"
+      - "traefik.http.routers.socketio.tls.certresolver=letsencrypt"

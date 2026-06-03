@@ -27,9 +27,6 @@ services:
       - backend
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.frontend.rule=Host(`tatapower.esys.co.in`)"
-      - "traefik.http.routers.frontend.entrypoints=websecure"
-      - "traefik.http.routers.frontend.tls.certresolver=letsencrypt"
       - "traefik.http.services.frontend.loadbalancer.server.port=80"
 
   backend:
@@ -47,9 +44,6 @@ services:
         condition: service_healthy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.backend.rule=Host(`tatapower.esys.co.in`) && (PathPrefix(`/api`) || PathPrefix(`/database`))"
-      - "traefik.http.routers.backend.entrypoints=websecure"
-      - "traefik.http.routers.backend.tls.certresolver=letsencrypt"
       - "traefik.http.services.backend.loadbalancer.server.port=8000"
 
   mqtt-handler:
@@ -69,9 +63,6 @@ services:
         condition: service_started
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.socketio.rule=Host(`tatapower.esys.co.in`) && PathPrefix(`/socket.io`)"
-      - "traefik.http.routers.socketio.entrypoints=websecure"
-      - "traefik.http.routers.socketio.tls.certresolver=letsencrypt"
       - "traefik.http.services.socketio.loadbalancer.server.port=3003"
 
   postgres:
