@@ -1,0 +1,31 @@
+services:
+  traefik:
+    ports:
+      - "80:80"
+    environment:
+      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ""
+
+  frontend:
+    build:
+      args:
+        REACT_APP_API_URL: http://localhost/api
+        REACT_APP_SOCKET_URL: http://localhost
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`localhost`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+
+  backend:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`localhost`) && (PathPrefix(`/api`) || PathPrefix(`/database`))"
+      - "traefik.http.routers.backend.entrypoints=web"
+      - "traefik.http.services.backend.loadbalancer.server.port=8000"
+
+  mqtt-handler:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.socketio.rule=Host(`localhost`) && PathPrefix(`/socket.io`)"
+      - "traefik.http.routers.socketio.entrypoints=web"
+      - "traefik.http.services.socketio.loadbalancer.server.port=3003"

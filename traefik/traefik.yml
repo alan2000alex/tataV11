@@ -3,12 +3,6 @@
 entryPoints:
   web:
     address: ":80"
-    # Redirect all plain HTTP to HTTPS
-    http:
-      redirections:
-        entryPoint:
-          to: websecure
-          scheme: https
   websecure:
     address: ":443"
 
