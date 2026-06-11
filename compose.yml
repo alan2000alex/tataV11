@@ -1,0 +1,110 @@
+name: tatapower
+
+services:
+  traefik:
+    image: traefik:v3.7
+    restart: on-failure
+    command:
+      # - "--api.insecure=true"
+      # - "--providers.docker=true"
+      # - "--providers.docker.exposedbydefault=false"
+      # - "--entrypoints.web.address=:80"
+
+      # - "--entrypoints.web.forwardedHeaders.trustedIPs=100.64.0.0/10"
+    ports:
+      - "80:80"
+      # - "8080:8080"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./letsencrypt:/letsencrypt
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+    networks:
+      - tata-test
+
+  backend:
+    build:
+      context: ./tataV11-backend
+    image: alan2000alex/tata-backend:latest
+    restart: on-failure
+    command: ["node", "app.js"]
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    volumes:
+      - ./config:/app/config
+      - backend_logs:/app/handlers/logs
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`tatapower.netbird.alanalex.net`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.backend.priority=10"
+      - "traefik.http.services.backend.loadbalancer.server.port=8000"
+    depends_on:
+      - database
+    networks:
+      - tata-test
+
+  database:
+    image: postgres:14-alpine
+    restart: on-failure
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-tables.sql:/docker-entrypoint-initdb.d/init-tables.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tata-test
+
+  frontend:
+    build:
+      context: ./tataV11-frontend
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL}
+        REACT_APP_SOCKET_URL: ${REACT_APP_SOCKET_URL}
+    image: alan2000alex/tata-frontend:latest
+    restart: on-failure
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`tatapower.netbird.alanalex.net`) && PathPrefix(`/`)"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+    networks:
+      - tata-test
+
+  mqtt-handler:
+    build:
+      context: ./tataV11-backend
+    image: alan2000alex/tata-backend:latest
+    restart: on-failure
+    command: ["node", "handlers/mqttHandler.js"]
+    env_file:
+      - .env
+    volumes:
+      - ./config:/app/config
+      - backend_logs:/app/handlers/logs
+    depends_on:
+      - database
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.socketio.rule=Host(`tatapower.netbird.alanalex.net`) && PathPrefix(`/socket.io`)"
+      - "traefik.http.routers.socketio.priority=10"
+      - "traefik.http.routers.socketio.entrypoints=web"
+      - "traefik.http.services.socketio.loadbalancer.server.port=3003"
+    networks:
+      - tata-test
+
+volumes:
+  postgres_data:
+  backend_logs:
+
+networks:
+  tata-test:

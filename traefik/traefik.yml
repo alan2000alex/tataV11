@@ -15,10 +15,9 @@ certificatesResolvers:
     acme:
       # Email is supplied via the TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL
       # env var (from ACME_EMAIL in .env) on the traefik service in docker-compose.yml
-      email: admin@esys.co.in
+      email: alan2000alex@gmail.com
       storage: /letsencrypt/acme.json
-      httpChallenge:
-        entryPoint: web
+      tlsChallenge: {}
 
 api:
   dashboard: false
