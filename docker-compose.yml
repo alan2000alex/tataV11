@@ -59,8 +59,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      mosquitto:
-        condition: service_started
+      # mosquitto:
+      #   condition: service_started
     labels:
       - "traefik.enable=true"
       - "traefik.http.services.socketio.loadbalancer.server.port=3003"
@@ -80,15 +80,15 @@ services:
       timeout: 5s
       retries: 5
 
-  mosquitto:
-    image: eclipse-mosquitto:2
-    restart: unless-stopped
-    ports:
-      - "1883:1883"
-    volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
-      - mosquitto_data:/mosquitto/data
+  # mosquitto:
+  #   image: eclipse-mosquitto:2
+  #   restart: unless-stopped
+  #   ports:
+  #     - "1883:1883"
+  #   volumes:
+  #     - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+  #     - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+  #     - mosquitto_data:/mosquitto/data
 
 volumes:
   postgres_data:

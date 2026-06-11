@@ -23,9 +23,9 @@ services:
       - "traefik.http.routers.backend.entrypoints=web"
       - "traefik.http.services.backend.loadbalancer.server.port=8000"
 
-  mqtt-handler:
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.socketio.rule=Host(`localhost`) && PathPrefix(`/socket.io`)"
-      - "traefik.http.routers.socketio.entrypoints=web"
-      - "traefik.http.services.socketio.loadbalancer.server.port=3003"
+  # mqtt-handler:
+  #   labels:
+  #     - "traefik.enable=true"
+  #     - "traefik.http.routers.socketio.rule=Host(`localhost`) && PathPrefix(`/socket.io`)"
+  #     - "traefik.http.routers.socketio.entrypoints=web"
+  #     - "traefik.http.services.socketio.loadbalancer.server.port=3003"
