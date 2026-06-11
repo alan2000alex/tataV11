@@ -17,3 +17,6 @@ letsencrypt/
 
 # Claude skills
 .claude/
+
+# Db
+tata_db_backup.sql
